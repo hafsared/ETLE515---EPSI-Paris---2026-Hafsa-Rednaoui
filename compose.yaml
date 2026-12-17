@@ -1,0 +1,66 @@
+
+services:
+  csv-source:
+    image: python:3.12-slim
+    command:
+      - sh
+      - -c
+      - |
+        printf '%s\n' \
+          'id,country,request,packet_size' \
+          '1,FR,http://duckduck.fr/1,13' \
+          '2,ES,http://duckduck.es/2,4878' \
+          '3,FR,http://duckduck.fr/3,23' \
+          '4,DE,http://duckduck.de/4,457' \
+          '5,FR,http://duckduck.fr/5,43' \
+          '6,DE,http://duckduck.de/6,857' \
+          '7,FR,http://duckduck.fr/7,13' \
+          '8,GB,http://duckduck.gb/8,457' \
+          '9,GB,http://duckduck.go/9,5157' \
+          '10,US,http://duckduck.us/10,87' \
+          > /tmp/data.csv
+        python -m http.server 8000 --bind 0.0.0.0 --directory /tmp
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: warehouse
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d warehouse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  airflow:
+    image: apache/airflow:3.1.5
+    depends_on:
+      postgres:
+        condition: service_healthy
+      csv-source:
+        condition: service_started
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW_CONN_HTTP_SOURCE: http://csv-source:8000
+      AIRFLOW_CONN_POSTGRES_DW: postgresql://airflow:airflow@postgres:5432/warehouse
+      _PIP_ADDITIONAL_REQUIREMENTS: apache-airflow-providers-http apache-airflow-providers-postgres
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./dagetl.py:/opt/airflow/dags/dagetl.py
+      - ./connections.json:/opt/airflow/connections.json:ro
+      - airflow_logs:/opt/airflow/logs
+    command: standalone
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  airflow_logs:

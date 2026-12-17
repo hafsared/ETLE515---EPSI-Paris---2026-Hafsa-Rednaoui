@@ -1,0 +1,19 @@
+
+[
+  {
+    "conn_id": "http_source",
+    "conn_type": "http",
+    "description": "Connexion au serveur HTTP qui fournit le fichier CSV",
+    "host": "http://csv-source:8000"
+  },
+  {
+    "conn_id": "postgres_dw",
+    "conn_type": "postgres",
+    "description": "Connexion à la base de données de l'entrepôt",
+    "host": "postgres",
+    "schema": "warehouse",
+    "login": "airflow",
+    "password": "REMPLACER_EN_LOCAL",
+    "port": 5432
+  }
+]
